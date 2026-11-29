@@ -18,7 +18,8 @@ function Login() {
     setMemuat(true)
     const { error } = await supabase.auth.signInWithPassword({ email, password })
     setMemuat(false)
-    if (error) setGalat('Email atau password salah. Periksa lagi, atau minta sekretariat memastikan akun Anda sudah dibuat.')
+    if (error) setGalat('Login gagal: ' + error.message)
+    //if (error) setGalat('Email atau password salah. Periksa lagi, atau minta sekretariat memastikan akun Anda sudah dibuat.')
   }
 
   return (
