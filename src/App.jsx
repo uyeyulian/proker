@@ -6,6 +6,43 @@ const NAMA_PERAN = {
   ketua_departemen: 'Ketua departemen',
 }
 
+const svg = (isi) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{isi}</svg>
+)
+const Ikon = {
+  beranda: svg(<><path d="M3 11l9-8 9 8" /><path d="M5 10v10h14V10" /></>),
+  menu: svg(<><path d="M4 6h16" /><path d="M4 12h16" /><path d="M4 18h16" /></>),
+  terang: svg(<><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5" /></>),
+  gelap: svg(<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />),
+}
+
+// Menu sidebar. Tambahkan item baru di sini seiring tahap berikutnya.
+const MENU = [{ id: 'beranda', label: 'Beranda', ikon: Ikon.beranda }]
+
+function useTema() {
+  const [tema, setTema] = useState(() => {
+    try { return localStorage.getItem('tema') || 'light' } catch { return 'light' }
+  })
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', tema)
+    try { localStorage.setItem('tema', tema) } catch { /* abaikan */ }
+  }, [tema])
+  return [tema, setTema]
+}
+
+function SakelarTema({ tema, setTema }) {
+  const gelap = tema === 'dark'
+  return (
+    <div className={'theme-switch' + (gelap ? ' dark' : '')} role="group" aria-label="Tema tampilan">
+      <div className="theme-switch-indicator" />
+      <button type="button" className={'theme-switch-option' + (!gelap ? ' active' : '')}
+        onClick={() => setTema('light')} aria-pressed={!gelap}>{Ikon.terang}<span>Terang</span></button>
+      <button type="button" className={'theme-switch-option' + (gelap ? ' active' : '')}
+        onClick={() => setTema('dark')} aria-pressed={gelap}>{Ikon.gelap}<span>Gelap</span></button>
+    </div>
+  )
+}
+
 function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -19,28 +56,109 @@ function Login() {
     const { error } = await supabase.auth.signInWithPassword({ email, password })
     setMemuat(false)
     if (error) setGalat('Login gagal: ' + error.message)
-    //if (error) setGalat('Email atau password salah. Periksa lagi, atau minta sekretariat memastikan akun Anda sudah dibuat.')
   }
 
   return (
-    <main className="halaman-login">
-      <form className="kotak-login" onSubmit={masuk}>
-        <h1>Monitoring Program Kerja Dakwah</h1>
-        <p className="keterangan">Masuk dengan akun yang didaftarkan sekretariat.</p>
-        <label htmlFor="email">Email</label>
-        <input id="email" type="email" autoComplete="username" required
-          value={email} onChange={(e) => setEmail(e.target.value)} />
-        <label htmlFor="password">Password</label>
-        <input id="password" type="password" autoComplete="current-password" required
-          value={password} onChange={(e) => setPassword(e.target.value)} />
+    <main className="center-wrap">
+      <form className="glass-card" onSubmit={masuk}>
+        <h2>Monitoring Program Kerja Dakwah</h2>
+        <p className="muted">Masuk dengan akun yang didaftarkan sekretariat.</p>
+        <div className="form-row">
+          <label htmlFor="email">Email</label>
+          <input id="email" type="email" autoComplete="username" required
+            value={email} onChange={(e) => setEmail(e.target.value)} />
+        </div>
+        <div className="form-row">
+          <label htmlFor="password">Password</label>
+          <input id="password" type="password" autoComplete="current-password" required
+            value={password} onChange={(e) => setPassword(e.target.value)} />
+        </div>
         {galat && <p className="galat" role="alert">{galat}</p>}
-        <button type="submit" disabled={memuat}>{memuat ? 'Memeriksa…' : 'Masuk'}</button>
+        <button className="btn btn-primary btn-block" type="submit" disabled={memuat}>
+          {memuat ? 'Memeriksa…' : 'Masuk'}
+        </button>
       </form>
     </main>
   )
 }
 
-function Beranda({ session }) {
+function Ditolak({ email, pesan }) {
+  return (
+    <main className="center-wrap">
+      <div className="glass-card">
+        <h2>Akses belum tersedia</h2>
+        <p className="muted">{pesan}</p>
+        <p className="muted email">{email}</p>
+        <button className="btn btn-secondary btn-block" onClick={() => supabase.auth.signOut()}>Keluar</button>
+      </div>
+    </main>
+  )
+}
+
+function Kerangka({ profil, tema, setTema }) {
+  const [ciut, setCiut] = useState(() => window.innerWidth < 720)
+  const [halaman, setHalaman] = useState('beranda')
+  const judul = MENU.find((m) => m.id === halaman)?.label
+
+  return (
+    <div className="app">
+      <aside className={'sidebar' + (ciut ? ' collapsed' : '')}>
+        <div className="brand">
+          <button className="sidebar-toggle-btn" onClick={() => setCiut(!ciut)}
+            aria-label={ciut ? 'Buka menu' : 'Lipat menu'}>{Ikon.menu}</button>
+          <div className="brand-text">
+            <span className="brand-full">Proker Dakwah</span>
+            <span className="brand-subtitle">Monitoring program kerja</span>
+          </div>
+        </div>
+        <nav>
+          {MENU.map((m) => (
+            <div key={m.id} className={'menu-item' + (halaman === m.id ? ' active' : '')}
+              role="button" tabIndex={0} title={m.label}
+              onClick={() => setHalaman(m.id)}
+              onKeyDown={(e) => e.key === 'Enter' && setHalaman(m.id)}>
+              <span className="menu-icon">{m.ikon}</span>
+              <span className="menu-label">{m.label}</span>
+            </div>
+          ))}
+        </nav>
+        <div className="sidebar-version">
+          <span className="version-label">Versi </span><span className="version-number">0.1</span>
+        </div>
+      </aside>
+
+      <div className="main">
+        <header className="topbar">
+          <h1>{judul}</h1>
+          <div className="topbar-kanan">
+            <SakelarTema tema={tema} setTema={setTema} />
+            <div className="user-chip">
+              <span className="nama">{profil.nama || profil.email}</span>
+              <span className="role">{NAMA_PERAN[profil.peran] ?? profil.peran}</span>
+            </div>
+            <button className="btn btn-secondary btn-sm" onClick={() => supabase.auth.signOut()}>Keluar</button>
+          </div>
+        </header>
+
+        <div className="content-scroll">
+          {halaman === 'beranda' && (
+            <section className="card-base kartu">
+              <h2>Halo, {profil.nama || profil.email}</h2>
+              <dl>
+                <dt>Email</dt><dd>{profil.email}</dd>
+                <dt>Peran</dt><dd>{NAMA_PERAN[profil.peran] ?? profil.peran}</dd>
+                {profil.departemen && (<><dt>Departemen</dt><dd>{profil.departemen.nama}</dd></>)}
+              </dl>
+              <p className="muted">Koneksi ke database berhasil. Fitur program kerja menyusul di tahap berikutnya.</p>
+            </section>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Aplikasi({ session, tema, setTema }) {
   const [profil, setProfil] = useState(undefined) // undefined = memuat, null = tidak terdaftar
   const [galat, setGalat] = useState('')
 
@@ -58,40 +176,16 @@ function Beranda({ session }) {
     return () => { batal = true }
   }, [session])
 
-  const keluar = () => supabase.auth.signOut()
-
-  return (
-    <main className="halaman">
-      <header className="kepala">
-        <strong>Monitoring Program Kerja Dakwah</strong>
-        <button className="sekunder" onClick={keluar}>Keluar</button>
-      </header>
-
-      {profil === undefined && <p>Memuat…</p>}
-      {galat && <p className="galat" role="alert">{galat}</p>}
-
-      {profil === null && !galat && (
-        <p className="galat" role="alert">
-          Email {session.user.email} belum terdaftar sebagai pengguna aplikasi. Hubungi sekretariat.
-        </p>
-      )}
-
-      {profil && (
-        <section className="profil">
-          <h2>Halo, {profil.nama || profil.email}</h2>
-          <dl>
-            <dt>Email</dt><dd>{profil.email}</dd>
-            <dt>Peran</dt><dd>{NAMA_PERAN[profil.peran] ?? profil.peran}</dd>
-            {profil.departemen && (<><dt>Departemen</dt><dd>{profil.departemen.nama}</dd></>)}
-          </dl>
-          <p className="keterangan">Koneksi ke database berhasil. Fitur program kerja menyusul di tahap berikutnya.</p>
-        </section>
-      )}
-    </main>
-  )
+  const email = session.user.email
+  if (profil === undefined) return <main className="center-wrap"><p className="muted">Memuat…</p></main>
+  if (galat) return <Ditolak email={email} pesan={galat} />
+  if (profil === null) return <Ditolak email={email} pesan="Email ini belum terdaftar sebagai pengguna aplikasi. Hubungi sekretariat." />
+  if (!profil.aktif) return <Ditolak email={email} pesan="Akun ini sedang dinonaktifkan. Hubungi sekretariat." />
+  return <Kerangka profil={profil} tema={tema} setTema={setTema} />
 }
 
 export default function App() {
+  const [tema, setTema] = useTema()
   const [session, setSession] = useState(undefined)
 
   useEffect(() => {
@@ -103,13 +197,13 @@ export default function App() {
 
   if (!terhubung) {
     return (
-      <main className="halaman">
+      <main className="center-wrap">
         <p className="galat" role="alert">
           Aplikasi belum terhubung ke Supabase. Isi VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY.
         </p>
       </main>
     )
   }
-  if (session === undefined) return <main className="halaman"><p>Memuat…</p></main>
-  return session ? <Beranda session={session} /> : <Login />
+  if (session === undefined) return <main className="center-wrap"><p className="muted">Memuat…</p></main>
+  return session ? <Aplikasi session={session} tema={tema} setTema={setTema} /> : <Login />
 }
