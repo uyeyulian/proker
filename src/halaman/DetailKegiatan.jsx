@@ -3,14 +3,15 @@ import { supabase } from '../supabase.js'
 import { format } from '../util.js'
 
 const SUMBER = { pelaksanaan: 'Jumlah pertemuan yang selesai', diisi: 'Jumlah nilai yang diisi pada tiap pertemuan' }
-const KUAL = { belum: 'Belum (0%)', proses: 'Proses (50%)', tercapai: 'Tercapai (100%)' }
+const KUAL = { belum: 'Belum', proses: 'Proses', tercapai: 'Tercapai' }
+const statusDari = (p) => (p <= 0 ? 'belum' : p >= 100 ? 'tercapai' : 'proses')
 const KOLOM = {
   status: 'Status', nilai_realisasi: 'Nilai realisasi', tanggal: 'Tanggal', tanggal_asal: 'Tanggal asal', catatan: 'Catatan',
-  angka_target: 'Angka target', status_kualitatif: 'Status', nama: 'Nama', satuan: 'Satuan',
+  angka_target: 'Angka target', status_kualitatif: 'Status', persen: 'Progres (%)', nama: 'Nama', satuan: 'Satuan',
   sumber_realisasi: 'Sumber realisasi', jenis: 'Jenis', link_bukti: 'Link bukti',
 }
 const teks = (v) => (v === null || v === undefined || v === '' ? '(kosong)' : String(v))
-const KOSONG = { jenis: 'kuantitatif', nama: '', satuan: '', angka_target: '', sumber_realisasi: 'pelaksanaan', status_kualitatif: 'belum', catatan: '' }
+const KOSONG = { jenis: 'kuantitatif', nama: '', satuan: '', angka_target: '', sumber_realisasi: 'pelaksanaan', persen: 0, catatan: '' }
 
 function ItemRiwayat({ r, tglPert }) {
   const label = r.tabel === 'target' ? 'Target' : `Pertemuan ${tglPert[r.baris_id] ? format(tglPert[r.baris_id]) : ''}`
@@ -57,7 +58,7 @@ export default function DetailKegiatan({ id, kembali }) {
       if (t.data) {
         setForm({
           jenis: t.data.jenis, nama: t.data.nama, satuan: t.data.satuan ?? '', angka_target: t.data.angka_target ?? '',
-          sumber_realisasi: t.data.sumber_realisasi ?? 'pelaksanaan', status_kualitatif: t.data.status_kualitatif ?? 'belum',
+          sumber_realisasi: t.data.sumber_realisasi ?? 'pelaksanaan', persen: t.data.persen ?? 0,
           catatan: t.data.catatan ?? '',
         })
       }
@@ -78,7 +79,7 @@ export default function DetailKegiatan({ id, kembali }) {
       satuan: kuant ? form.satuan.trim() : null,
       angka_target: kuant ? Number(form.angka_target) : null,
       sumber_realisasi: kuant ? form.sumber_realisasi : null,
-      status_kualitatif: kuant ? null : form.status_kualitatif,
+      persen: kuant ? null : Number(form.persen),
       catatan: kuant ? null : (form.catatan.trim() || null),
     }
     const { error } = target
@@ -115,7 +116,7 @@ export default function DetailKegiatan({ id, kembali }) {
             <p className="muted">
               {cap.jenis === 'kuantitatif'
                 ? `Realisasi ${Number(cap.realisasi)} dari ${Number(cap.angka_target)} ${cap.satuan}`
-                : `Status: ${KUAL[cap.status_kualitatif]}`}
+                : `Progres ${pct}% (${KUAL[cap.status_kualitatif]})`}
             </p>
           </>
         )}
@@ -157,10 +158,14 @@ export default function DetailKegiatan({ id, kembali }) {
         ) : (
           <>
             <div className="form-row">
-              <label htmlFor="tstatus">Status</label>
-              <select id="tstatus" value={form.status_kualitatif} onChange={ubah('status_kualitatif')}>
-                {Object.entries(KUAL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-              </select>
+              <label htmlFor="tpersen">Progres: {Number(form.persen)}% ({KUAL[statusDari(Number(form.persen))]})</label>
+              <div className="slider-baris">
+                <input id="tpersen" type="range" min="0" max="100" step="1" value={form.persen}
+                  onChange={(e) => setForm({ ...form, persen: Number(e.target.value) })} />
+                <input type="number" min="0" max="100" aria-label="Progres dalam persen" value={form.persen}
+                  onChange={(e) => setForm({ ...form, persen: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })} />
+              </div>
+              <p className="muted kecil">0 = belum, 1 sampai 99 = proses, 100 = tercapai.</p>
             </div>
             <div className="form-row">
               <label htmlFor="tcat">Catatan</label>
