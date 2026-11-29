@@ -203,8 +203,8 @@ form.kartu .btn-primary { margin-top: 18px; }
 /* Halaman daftar (grid) */
 .kepala-halaman { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
 .kepala-halaman h2 { margin: 0; }
-.tabel-wrap { max-width: 960px; overflow-x: auto; }
-.kosong { max-width: 960px; padding: 40px 24px; text-align: center; }
+.tabel-wrap { overflow-x: auto; }
+.kosong { padding: 40px 24px; text-align: center; }
 .kecil { font-size: 12px; margin-top: 2px; }
 table.grid { width: 100%; border-collapse: collapse; }
 table.grid th {
@@ -223,6 +223,6 @@ table.grid tr.redup { opacity: 0.55; }
 form.kartu .kepala-halaman { margin-bottom: 8px; }
 
 /* Filter di atas grid */
-.filter-baris { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; max-width: 960px; }
+.filter-baris { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
 .filter-baris label { font-size: 12px; color: var(--text-muted); }
 .filter-baris .kecil { margin-top: 0; }
