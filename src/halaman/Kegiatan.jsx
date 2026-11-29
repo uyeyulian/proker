@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabase.js'
+import DetailKegiatan from './DetailKegiatan.jsx'
 
 const JENIS = { per_tanggal: 'Per tanggal', insidental: 'Insidental (sepanjang tahun)', berulang: 'Berulang' }
 const STATUS = { rencana: 'Rencana', berjalan: 'Berjalan', selesai: 'Selesai', batal: 'Batal', ditunda: 'Ditunda' }
+const KUAL = { belum: 'Belum', proses: 'Proses', tercapai: 'Tercapai' }
 const KOSONG = { program_id: '', nama: '', jenis_jadwal: 'per_tanggal', periode: 'tahun', tanggal_mulai: '', tanggal_selesai: '', ulang_satuan: 'pekan', ulang_interval: '1', penanggung_jawab: '' }
 
 function ringkasJadwal(k) {
@@ -13,7 +15,9 @@ function ringkasJadwal(k) {
 }
 
 export default function Kegiatan() {
-  const [mode, setMode] = useState('daftar') // 'daftar' | 'form'
+  const [mode, setMode] = useState('daftar') // 'daftar' | 'form' | 'detail'
+  const [idDetail, setIdDetail] = useState(null)
+  const [cap, setCap] = useState({})
   const [memuat, setMemuat] = useState(true)
   const [daftar, setDaftar] = useState([])
   const [program, setProgram] = useState([])
@@ -25,14 +29,18 @@ export default function Kegiatan() {
   const [simpan, setSimpan] = useState(false)
 
   async function muat() {
-    const [k, p, d] = await Promise.all([
+    const [k, p, d, c] = await Promise.all([
       supabase.from('kegiatan').select('id, nama, jenis_jadwal, status, penanggung_jawab, tanggal_mulai, tanggal_selesai, ulang_satuan, ulang_interval, diarsipkan, departemen_id, program_kerja(nama), departemen(nama)').order('dibuat_pada', { ascending: false }),
       supabase.from('program_kerja').select('id, nama, departemen(nama), tahun_kerja(tahun)').eq('diarsipkan', false).order('nama'),
       supabase.from('departemen').select('id, nama').eq('aktif', true).order('nama'),
+      supabase.from('capaian_kegiatan').select('kegiatan_id, jenis, satuan, angka_target, realisasi, status_kualitatif, capaian'),
     ])
-    const e = k.error || p.error || d.error
+    const e = k.error || p.error || d.error || c.error
     if (e) setGalat('Data gagal dimuat: ' + e.message)
-    else { setDaftar(k.data); setProgram(p.data); setDept(d.data) }
+    else {
+      setDaftar(k.data); setProgram(p.data); setDept(d.data)
+      setCap(Object.fromEntries(c.data.map((x) => [x.kegiatan_id, x])))
+    }
     setMemuat(false)
   }
   useEffect(() => { muat() }, [])
@@ -84,6 +92,9 @@ export default function Kegiatan() {
   }
 
   const j = form.jenis_jadwal
+
+  const bukaDetail = (id) => { setIdDetail(id); setMode('detail') }
+  if (mode === 'detail') return <DetailKegiatan id={idDetail} kembali={() => { setMode('daftar'); muat() }} />
 
   if (mode === 'form') {
     return (
@@ -202,15 +213,27 @@ export default function Kegiatan() {
         <div className="card-base tabel-wrap">
           <table className="grid">
             <thead>
-              <tr><th>Kegiatan</th><th>Program</th><th>Jadwal</th><th>Penanggung jawab</th><th>Status</th><th>Aksi</th></tr>
+              <tr><th>Kegiatan</th><th>Program</th><th>Jadwal</th><th>Penanggung jawab</th><th>Capaian</th><th>Status</th><th>Aksi</th></tr>
             </thead>
             <tbody>
               {tampil.map((k) => (
                 <tr key={k.id} className={k.diarsipkan ? 'redup' : ''}>
-                  <td><strong>{k.nama}</strong>{k.diarsipkan && <div className="muted kecil">Diarsipkan</div>}</td>
+                  <td><button type="button" className="tautan" onClick={() => bukaDetail(k.id)}>{k.nama}</button>{k.diarsipkan && <div className="muted kecil">Diarsipkan</div>}</td>
                   <td>{k.program_kerja?.nama}<div className="muted kecil">{k.departemen?.nama}</div></td>
                   <td>{ringkasJadwal(k)}</td>
                   <td>{k.penanggung_jawab || '-'}</td>
+                  <td>
+                    {cap[k.id] ? (
+                      <>
+                        <strong>{Math.round(Number(cap[k.id].capaian) * 100)}%</strong>
+                        <div className="muted kecil">
+                          {cap[k.id].jenis === 'kuantitatif'
+                            ? `${Number(cap[k.id].realisasi)} dari ${Number(cap[k.id].angka_target)} ${cap[k.id].satuan}`
+                            : KUAL[cap[k.id].status_kualitatif]}
+                        </div>
+                      </>
+                    ) : <button type="button" className="tautan" onClick={() => bukaDetail(k.id)}>Atur target</button>}
+                  </td>
                   <td>
                     <select className="pilih-status" aria-label={'Status ' + k.nama} value={k.status} onChange={(e) => ubahStatus(k.id, e.target.value)}>
                       {Object.entries(STATUS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}

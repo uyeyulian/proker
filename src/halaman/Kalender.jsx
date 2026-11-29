@@ -18,13 +18,14 @@ export default function Kalender() {
   const [insid, setInsid] = useState([])
   const [tambahId, setTambahId] = useState('')
   const [pindah, setPindah] = useState({})
+  const [nilai, setNilai] = useState({})
   const [galat, setGalat] = useState('')
 
   async function muat() {
     const akhir = new Date(tahun, bulan + 1, 0).getDate()
     const { data: d, error } = await supabase
       .from('pelaksanaan')
-      .select('id, tanggal, tanggal_asal, status, kegiatan(nama, penanggung_jawab, program_kerja(nama))')
+      .select('id, tanggal, tanggal_asal, status, nilai_realisasi, kegiatan(nama, penanggung_jawab, program_kerja(nama), target(jenis, sumber_realisasi, satuan))')
       .gte('tanggal', tgl(tahun, bulan, 1)).lte('tanggal', tgl(tahun, bulan, akhir)).order('tanggal')
     if (error) setGalat('Jadwal gagal dimuat: ' + error.message); else setData(d)
   }
@@ -83,7 +84,11 @@ export default function Kalender() {
         <h2>{format(pilih)}</h2>
         {galat && <p className="galat" role="alert">{galat}</p>}
         {hariIniList.length === 0 && <p className="muted">Tidak ada pertemuan pada tanggal ini.</p>}
-        {hariIniList.map((p) => (
+        {hariIniList.map((p) => {
+          const tg = [].concat(p.kegiatan?.target ?? [])[0]
+          const butuhNilai = tg?.sumber_realisasi === 'diisi'
+          const nilaiIni = nilai[p.id] ?? (p.nilai_realisasi ?? '')
+          return (
           <div key={p.id} className={'card-base item tegak' + (p.status === 'dibatalkan' ? ' redup' : '')}>
             <div>
               <strong>{p.kegiatan?.nama}</strong> <span className={'lencana st-' + p.status}>{LABEL[p.status]}</span>
@@ -91,14 +96,26 @@ export default function Kalender() {
               {p.tanggal !== p.tanggal_asal && <div className="muted">Dipindah dari {format(p.tanggal_asal)}</div>}
             </div>
             <div className="aksi">
-              {p.status !== 'selesai' && <button className="btn btn-primary btn-sm" onClick={() => ubah(p.id, { status: 'selesai' })}>Tandai selesai</button>}
+              {butuhNilai && (
+                <input type="number" min="0" step="any" aria-label={'Nilai ' + tg.satuan} placeholder={tg.satuan}
+                  value={nilaiIni} onChange={(e) => setNilai({ ...nilai, [p.id]: e.target.value })} />
+              )}
+              {p.status !== 'selesai' && (
+                <button className="btn btn-primary btn-sm" disabled={butuhNilai && nilaiIni === ''}
+                  onClick={() => ubah(p.id, butuhNilai ? { status: 'selesai', nilai_realisasi: Number(nilaiIni) } : { status: 'selesai' })}>Tandai selesai</button>
+              )}
+              {p.status === 'selesai' && butuhNilai && (
+                <button className="btn btn-secondary btn-sm" disabled={nilaiIni === ''}
+                  onClick={() => ubah(p.id, { nilai_realisasi: Number(nilaiIni) })}>Simpan nilai</button>
+              )}
               {p.status !== 'dibatalkan' && <button className="btn btn-secondary btn-sm" onClick={() => ubah(p.id, { status: 'dibatalkan' })}>Batalkan</button>}
               {p.status !== 'direncanakan' && <button className="btn btn-secondary btn-sm" onClick={() => ubah(p.id, { status: 'direncanakan' })}>Buka kembali</button>}
               <input type="date" aria-label="Tanggal baru" value={pindah[p.id] || ''} onChange={(e) => setPindah({ ...pindah, [p.id]: e.target.value })} />
               <button className="btn btn-secondary btn-sm" disabled={!pindah[p.id]} onClick={() => ubah(p.id, { tanggal: pindah[p.id] })}>Pindah</button>
             </div>
           </div>
-        ))}
+          )
+        })}
         {insid.length > 0 && insidAktif.length === 0 && <p className="muted kecil">Tidak ada kegiatan insidental yang berlaku pada tanggal ini.</p>}
         {insidAktif.length > 0 && (
           <div className="card-base item">

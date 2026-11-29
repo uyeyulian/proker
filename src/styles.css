@@ -226,3 +226,20 @@ form.kartu .kepala-halaman { margin-bottom: 8px; }
 .filter-baris { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
 .filter-baris label { font-size: 12px; color: var(--text-muted); }
 .filter-baris .kecil { margin-top: 0; }
+
+/* Tahap 3: detail kegiatan, capaian, riwayat */
+.tautan { background: none; border: none; padding: 0; font: inherit; font-weight: 600; color: var(--primary); cursor: pointer; text-align: left; }
+.tautan:hover { text-decoration: underline; }
+.aksi input[type="number"] {
+  width: 90px; font-family: inherit; font-size: 12px; padding: 6px 10px; border-radius: 10px;
+  border: 1px solid rgba(0,0,0,0.1); background: #fff; color: var(--text-main);
+}
+[data-theme="dark"] .aksi input[type="number"] { background: #1e293b; border-color: rgba(148,163,184,0.2); }
+.form-row.dua input[type="number"] { width: 100%; }
+.bar { height: 10px; border-radius: 999px; background: rgba(99,102,241,0.15); overflow: hidden; margin-bottom: 12px; }
+.bar > div { height: 100%; background: var(--primary); border-radius: 999px; }
+.riwayat { list-style: none; max-height: 420px; overflow-y: auto; }
+.riwayat-item { padding: 12px 0; border-bottom: 1px solid rgba(0,0,0,0.06); font-size: 13px; }
+.riwayat-item:last-child { border-bottom: none; }
+.riwayat-item ul { margin: 4px 0 0 18px; color: var(--text-muted); }
+[data-theme="dark"] .riwayat-item { border-color: rgba(148,163,184,0.12); }
