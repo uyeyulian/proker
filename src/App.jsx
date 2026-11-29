@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
 import { supabase, terhubung } from './supabase.js'
+import Program from './halaman/Program.jsx'
+import Kegiatan from './halaman/Kegiatan.jsx'
+import Kalender from './halaman/Kalender.jsx'
 
 const NAMA_PERAN = {
   sekretariat: 'Sekretariat',
@@ -11,13 +14,21 @@ const svg = (isi) => (
 )
 const Ikon = {
   beranda: svg(<><path d="M3 11l9-8 9 8" /><path d="M5 10v10h14V10" /></>),
+  kalender: svg(<><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>),
+  program: svg(<><path d="M4 5h16M4 12h16M4 19h10" /></>),
+  kegiatan: svg(<><path d="M9 6h11M9 12h11M9 18h11" /><path d="M4 6h.01M4 12h.01M4 18h.01" /></>),
   menu: svg(<><path d="M4 6h16" /><path d="M4 12h16" /><path d="M4 18h16" /></>),
   terang: svg(<><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5" /></>),
   gelap: svg(<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />),
 }
 
 // Menu sidebar. Tambahkan item baru di sini seiring tahap berikutnya.
-const MENU = [{ id: 'beranda', label: 'Beranda', ikon: Ikon.beranda }]
+const MENU = [
+  { id: 'beranda', label: 'Beranda', ikon: Ikon.beranda },
+  { id: 'kalender', label: 'Kalender', ikon: Ikon.kalender },
+  { id: 'program', label: 'Program', ikon: Ikon.program },
+  { id: 'kegiatan', label: 'Kegiatan', ikon: Ikon.kegiatan },
+]
 
 function useTema() {
   const [tema, setTema] = useState(() => {
@@ -149,9 +160,12 @@ function Kerangka({ profil, tema, setTema }) {
                 <dt>Peran</dt><dd>{NAMA_PERAN[profil.peran] ?? profil.peran}</dd>
                 {profil.departemen && (<><dt>Departemen</dt><dd>{profil.departemen.nama}</dd></>)}
               </dl>
-              <p className="muted">Koneksi ke database berhasil. Fitur program kerja menyusul di tahap berikutnya.</p>
+              <p className="muted">Mulai dari menu Program untuk menambah program kerja, lalu Kegiatan, dan lihat jadwalnya di Kalender.</p>
             </section>
           )}
+          {halaman === 'kalender' && <Kalender />}
+          {halaman === 'program' && <Program profil={profil} />}
+          {halaman === 'kegiatan' && <Kegiatan />}
         </div>
       </div>
     </div>
@@ -166,7 +180,7 @@ function Aplikasi({ session, tema, setTema }) {
     let batal = false
     supabase
       .from('pengguna')
-      .select('nama, email, peran, aktif, departemen(nama)')
+      .select('nama, email, peran, aktif, departemen_id, departemen(nama)')
       .maybeSingle()
       .then(({ data, error }) => {
         if (batal) return

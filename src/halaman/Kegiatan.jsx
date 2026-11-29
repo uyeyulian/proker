@@ -1,0 +1,150 @@
+import { useEffect, useState } from 'react'
+import { supabase } from '../supabase.js'
+
+const JENIS = { per_tanggal: 'Per tanggal', insidental: 'Insidental (sepanjang tahun)', berulang: 'Berulang' }
+const STATUS = { rencana: 'Rencana', berjalan: 'Berjalan', selesai: 'Selesai', batal: 'Batal', ditunda: 'Ditunda' }
+const KOSONG = { program_id: '', nama: '', jenis_jadwal: 'per_tanggal', tanggal_mulai: '', tanggal_selesai: '', ulang_satuan: 'pekan', ulang_interval: '1', penanggung_jawab: '' }
+
+function ringkasJadwal(k) {
+  if (k.jenis_jadwal === 'per_tanggal') return k.tanggal_mulai
+  if (k.jenis_jadwal === 'insidental') return 'Sepanjang tahun'
+  const tiap = k.ulang_interval === 1 ? `tiap ${k.ulang_satuan}` : `tiap ${k.ulang_interval} ${k.ulang_satuan}`
+  return `Berulang ${tiap}, ${k.tanggal_mulai} s.d. ${k.tanggal_selesai}`
+}
+
+export default function Kegiatan() {
+  const [daftar, setDaftar] = useState([])
+  const [program, setProgram] = useState([])
+  const [form, setForm] = useState(KOSONG)
+  const [galat, setGalat] = useState('')
+  const [info, setInfo] = useState('')
+  const [simpan, setSimpan] = useState(false)
+
+  async function muat() {
+    const [k, p] = await Promise.all([
+      supabase.from('kegiatan').select('id, nama, jenis_jadwal, status, penanggung_jawab, tanggal_mulai, tanggal_selesai, ulang_satuan, ulang_interval, diarsipkan, program_kerja(nama)').order('dibuat_pada', { ascending: false }),
+      supabase.from('program_kerja').select('id, nama, departemen(nama), tahun_kerja(tahun)').eq('diarsipkan', false).order('nama'),
+    ])
+    const e = k.error || p.error
+    if (e) { setGalat('Data gagal dimuat: ' + e.message); return }
+    setDaftar(k.data); setProgram(p.data)
+  }
+  useEffect(() => { muat() }, [])
+
+  const ubah = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+
+  async function tambah(e) {
+    e.preventDefault()
+    setGalat(''); setInfo(''); setSimpan(true)
+    const baris = {
+      program_id: form.program_id,
+      nama: form.nama.trim(),
+      jenis_jadwal: form.jenis_jadwal,
+      penanggung_jawab: form.penanggung_jawab.trim() || null,
+    }
+    if (form.jenis_jadwal !== 'insidental') baris.tanggal_mulai = form.tanggal_mulai
+    if (form.jenis_jadwal === 'berulang') {
+      baris.ulang_satuan = form.ulang_satuan
+      baris.ulang_interval = Number(form.ulang_interval)
+      baris.tanggal_selesai = form.tanggal_selesai || null
+    }
+    const { data, error } = await supabase.from('kegiatan').insert(baris).select('id').single()
+    if (error) { setSimpan(false); setGalat('Gagal menyimpan: ' + error.message); return }
+    const { count } = await supabase.from('pelaksanaan').select('id', { count: 'exact', head: true }).eq('kegiatan_id', data.id)
+    setSimpan(false)
+    setInfo(form.jenis_jadwal === 'insidental'
+      ? 'Kegiatan tersimpan. Tambahkan pertemuannya lewat menu Kalender saat kegiatan terjadi.'
+      : `Kegiatan tersimpan, ${count ?? 0} pertemuan dibuat.`)
+    setForm({ ...KOSONG, program_id: form.program_id })
+    muat()
+  }
+
+  async function ubahStatus(id, status) {
+    const { error } = await supabase.from('kegiatan').update({ status }).eq('id', id)
+    if (error) setGalat('Gagal mengubah: ' + error.message); else muat()
+  }
+  async function arsip(k) {
+    const { error } = await supabase.from('kegiatan').update({ diarsipkan: !k.diarsipkan }).eq('id', k.id)
+    if (error) setGalat('Gagal mengubah: ' + error.message); else muat()
+  }
+
+  const j = form.jenis_jadwal
+  return (
+    <>
+      <form className="card-base kartu" onSubmit={tambah}>
+        <h2>Tambah kegiatan</h2>
+        <div className="form-row">
+          <label htmlFor="kprog">Program kerja</label>
+          <select id="kprog" required value={form.program_id} onChange={ubah('program_id')}>
+            <option value="">Pilih program</option>
+            {program.map((p) => <option key={p.id} value={p.id}>{p.nama} ({p.departemen?.nama}, {p.tahun_kerja?.tahun})</option>)}
+          </select>
+        </div>
+        <div className="form-row">
+          <label htmlFor="knama">Nama kegiatan</label>
+          <input id="knama" required value={form.nama} onChange={ubah('nama')} />
+        </div>
+        <div className="form-row">
+          <label htmlFor="kjenis">Jenis jadwal</label>
+          <select id="kjenis" value={j} onChange={ubah('jenis_jadwal')}>
+            {Object.entries(JENIS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+        </div>
+        {j !== 'insidental' && (
+          <div className="form-row">
+            <label htmlFor="kmulai">{j === 'berulang' ? 'Pertemuan pertama' : 'Tanggal'}</label>
+            <input id="kmulai" type="date" required value={form.tanggal_mulai} onChange={ubah('tanggal_mulai')} />
+          </div>
+        )}
+        {j === 'berulang' && (
+          <>
+            <div className="form-row dua">
+              <div>
+                <label htmlFor="kint">Diulang tiap</label>
+                <input id="kint" type="number" min="1" required value={form.ulang_interval} onChange={ubah('ulang_interval')} />
+              </div>
+              <div>
+                <label htmlFor="ksat">Satuan</label>
+                <select id="ksat" value={form.ulang_satuan} onChange={ubah('ulang_satuan')}>
+                  <option value="pekan">pekan</option>
+                  <option value="bulan">bulan</option>
+                </select>
+              </div>
+            </div>
+            <div className="form-row">
+              <label htmlFor="kselesai">Berakhir (kosongkan = akhir tahun kerja)</label>
+              <input id="kselesai" type="date" value={form.tanggal_selesai} onChange={ubah('tanggal_selesai')} />
+            </div>
+          </>
+        )}
+        <div className="form-row">
+          <label htmlFor="kpj">Penanggung jawab (nama)</label>
+          <input id="kpj" value={form.penanggung_jawab} onChange={ubah('penanggung_jawab')} />
+        </div>
+        {galat && <p className="galat" role="alert">{galat}</p>}
+        {info && <p className="info" role="status">{info}</p>}
+        <button className="btn btn-primary" type="submit" disabled={simpan}>{simpan ? 'Menyimpan…' : 'Simpan kegiatan'}</button>
+      </form>
+
+      <section className="daftar">
+        <h2>Daftar kegiatan</h2>
+        {daftar.length === 0 && <p className="muted">Belum ada kegiatan. Pastikan sudah ada program kerja, lalu tambahkan lewat form di atas.</p>}
+        {daftar.map((k) => (
+          <div key={k.id} className={'card-base item' + (k.diarsipkan ? ' redup' : '')}>
+            <div>
+              <strong>{k.nama}</strong>
+              <div className="muted">{k.program_kerja?.nama}{k.penanggung_jawab ? ` · PJ: ${k.penanggung_jawab}` : ''}</div>
+              <div className="muted">{ringkasJadwal(k)}{k.diarsipkan ? ' · diarsipkan' : ''}</div>
+            </div>
+            <div className="aksi">
+              <select aria-label={'Status ' + k.nama} value={k.status} onChange={(e) => ubahStatus(k.id, e.target.value)}>
+                {Object.entries(STATUS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+              <button className="btn btn-secondary btn-sm" onClick={() => arsip(k)}>{k.diarsipkan ? 'Aktifkan' : 'Arsipkan'}</button>
+            </div>
+          </div>
+        ))}
+      </section>
+    </>
+  )
+}
