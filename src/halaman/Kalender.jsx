@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabase.js'
+import { rupiah } from '../util.js'
 
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 const HARI = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
@@ -19,13 +20,15 @@ export default function Kalender() {
   const [tambahId, setTambahId] = useState('')
   const [pindah, setPindah] = useState({})
   const [nilai, setNilai] = useState({})
+  const [bukaAng, setBukaAng] = useState(null)
+  const [trx, setTrx] = useState({ jenis: 'belanja', jumlah: '', keterangan: '' })
   const [galat, setGalat] = useState('')
 
   async function muat() {
     const akhir = new Date(tahun, bulan + 1, 0).getDate()
     const { data: d, error } = await supabase
       .from('pelaksanaan')
-      .select('id, tanggal, tanggal_asal, status, nilai_realisasi, kegiatan(nama, penanggung_jawab, program_kerja(nama), target(jenis, sumber_realisasi, satuan))')
+      .select('id, tanggal, tanggal_asal, status, nilai_realisasi, kegiatan(nama, penanggung_jawab, program_kerja(nama), target(jenis, sumber_realisasi, satuan)), transaksi_anggaran(id, jenis, jumlah, keterangan, dibatalkan)')
       .gte('tanggal', tgl(tahun, bulan, 1)).lte('tanggal', tgl(tahun, bulan, akhir)).order('tanggal')
     if (error) setGalat('Jadwal gagal dimuat: ' + error.message); else setData(d)
   }
@@ -48,6 +51,14 @@ export default function Kalender() {
   const hariIniList = data.filter((p) => p.tanggal === pilih)
   const insidAktif = insid.filter((k) => !k.tanggal_mulai || (pilih >= k.tanggal_mulai && pilih <= k.tanggal_selesai))
 
+  async function catatTransaksi(pid) {
+    setGalat('')
+    const { error } = await supabase.from('transaksi_anggaran').insert({
+      pelaksanaan_id: pid, jenis: trx.jenis, jumlah: Number(trx.jumlah), keterangan: trx.keterangan.trim() || null,
+    })
+    if (error) setGalat('Gagal mencatat transaksi: ' + error.message)
+    else { setTrx({ ...trx, jumlah: '', keterangan: '' }); muat() }
+  }
   async function ubah(id, patch) {
     setGalat('')
     const { error } = await supabase.from('pelaksanaan').update(patch).eq('id', id)
@@ -88,6 +99,7 @@ export default function Kalender() {
           const tg = [].concat(p.kegiatan?.target ?? [])[0]
           const butuhNilai = tg?.sumber_realisasi === 'diisi'
           const nilaiIni = nilai[p.id] ?? (p.nilai_realisasi ?? '')
+          const trxAktif = (p.transaksi_anggaran || []).filter((x) => !x.dibatalkan)
           return (
           <div key={p.id} className={'card-base item tegak' + (p.status === 'dibatalkan' ? ' redup' : '')}>
             <div>
@@ -112,7 +124,28 @@ export default function Kalender() {
               {p.status !== 'direncanakan' && <button className="btn btn-secondary btn-sm" onClick={() => ubah(p.id, { status: 'direncanakan' })}>Buka kembali</button>}
               <input type="date" aria-label="Tanggal baru" value={pindah[p.id] || ''} onChange={(e) => setPindah({ ...pindah, [p.id]: e.target.value })} />
               <button className="btn btn-secondary btn-sm" disabled={!pindah[p.id]} onClick={() => ubah(p.id, { tanggal: pindah[p.id] })}>Pindah</button>
+              <button className="btn btn-secondary btn-sm" onClick={() => setBukaAng(bukaAng === p.id ? null : p.id)}>Anggaran</button>
             </div>
+            {trxAktif.length > 0 && (
+              <ul className="trx-daftar">
+                {trxAktif.map((x) => (
+                  <li key={x.id}>{x.jenis === 'pendapatan' ? 'Pendapatan' : 'Belanja'} {rupiah(x.jumlah)}{x.keterangan ? ` · ${x.keterangan}` : ''}</li>
+                ))}
+              </ul>
+            )}
+            {bukaAng === p.id && (
+              <div className="aksi trx-form">
+                <select aria-label="Jenis transaksi" value={trx.jenis} onChange={(e) => setTrx({ ...trx, jenis: e.target.value })}>
+                  <option value="belanja">Belanja</option>
+                  <option value="pendapatan">Pendapatan</option>
+                </select>
+                <input type="number" min="1" step="1" placeholder="Jumlah (Rp)" aria-label="Jumlah dalam rupiah"
+                  value={trx.jumlah} onChange={(e) => setTrx({ ...trx, jumlah: e.target.value })} />
+                <input type="text" placeholder="Keterangan" aria-label="Keterangan"
+                  value={trx.keterangan} onChange={(e) => setTrx({ ...trx, keterangan: e.target.value })} />
+                <button className="btn btn-primary btn-sm" disabled={!(Number(trx.jumlah) > 0)} onClick={() => catatTransaksi(p.id)}>Simpan transaksi</button>
+              </div>
+            )}
           </div>
           )
         })}
