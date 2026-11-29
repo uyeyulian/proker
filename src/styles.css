@@ -252,3 +252,6 @@ form.kartu .kepala-halaman { margin-bottom: 8px; }
   border: 1px solid rgba(0,0,0,0.1); background: #fff; color: var(--text-main);
 }
 [data-theme="dark"] .slider-baris input[type="number"] { background: #1e293b; border-color: rgba(148,163,184,0.2); }
+
+/* Form dan halaman detail memakai lebar penuh */
+form.kartu, .kartu.penuh { max-width: none; }

@@ -107,7 +107,7 @@ export default function DetailKegiatan({ id, kembali }) {
         <button className="btn btn-secondary btn-sm" onClick={kembali}>← Kembali</button>
       </div>
 
-      <section className="card-base kartu lebar">
+      <section className="card-base kartu penuh">
         <h2>Capaian</h2>
         {!cap ? <p className="muted">Belum ada target. Atur target di bawah.</p> : (
           <>
@@ -122,7 +122,7 @@ export default function DetailKegiatan({ id, kembali }) {
         )}
       </section>
 
-      <form className="card-base kartu lebar" onSubmit={simpanTarget} style={{ marginTop: 16 }}>
+      <form className="card-base kartu penuh" onSubmit={simpanTarget} style={{ marginTop: 16 }}>
         <h2>{target ? 'Ubah target' : 'Atur target'}</h2>
         <div className="form-row">
           <label htmlFor="tjenis">Jenis target</label>
@@ -178,7 +178,7 @@ export default function DetailKegiatan({ id, kembali }) {
         <button className="btn btn-primary" type="submit" disabled={simpan}>{simpan ? 'Menyimpan…' : 'Simpan target'}</button>
       </form>
 
-      <section className="card-base kartu lebar" style={{ marginTop: 16 }}>
+      <section className="card-base kartu penuh" style={{ marginTop: 16 }}>
         <h2>Riwayat perubahan</h2>
         {riwayat.length === 0 ? <p className="muted">Belum ada perubahan tercatat.</p> : (
           <ul className="riwayat">
