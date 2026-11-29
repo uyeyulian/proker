@@ -30,7 +30,7 @@ export default function Kalender() {
   }
   useEffect(() => { muat() }, [tahun, bulan])
   useEffect(() => {
-    supabase.from('kegiatan').select('id, nama').eq('jenis_jadwal', 'insidental').eq('diarsipkan', false).order('nama')
+    supabase.from('kegiatan').select('id, nama, tanggal_mulai, tanggal_selesai').eq('jenis_jadwal', 'insidental').eq('diarsipkan', false).order('nama')
       .then(({ data: d }) => setInsid(d || []))
   }, [])
 
@@ -45,6 +45,7 @@ export default function Kalender() {
   const hitung = {}
   data.forEach((p) => { if (p.status !== 'dibatalkan') hitung[p.tanggal] = (hitung[p.tanggal] || 0) + 1 })
   const hariIniList = data.filter((p) => p.tanggal === pilih)
+  const insidAktif = insid.filter((k) => !k.tanggal_mulai || (pilih >= k.tanggal_mulai && pilih <= k.tanggal_selesai))
 
   async function ubah(id, patch) {
     setGalat('')
@@ -98,14 +99,15 @@ export default function Kalender() {
             </div>
           </div>
         ))}
-        {insid.length > 0 && (
+        {insid.length > 0 && insidAktif.length === 0 && <p className="muted kecil">Tidak ada kegiatan insidental yang berlaku pada tanggal ini.</p>}
+        {insidAktif.length > 0 && (
           <div className="card-base item">
             <div className="aksi">
               <select aria-label="Kegiatan insidental" value={tambahId} onChange={(e) => setTambahId(e.target.value)}>
                 <option value="">Tambah kegiatan insidental di tanggal ini</option>
-                {insid.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}
+                {insidAktif.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}
               </select>
-              <button className="btn btn-primary btn-sm" disabled={!tambahId} onClick={tambahInsidental}>Tambah</button>
+              <button className="btn btn-primary btn-sm" disabled={!insidAktif.some((k) => k.id === tambahId)} onClick={tambahInsidental}>Tambah</button>
             </div>
           </div>
         )}

@@ -3,11 +3,11 @@ import { supabase } from '../supabase.js'
 
 const JENIS = { per_tanggal: 'Per tanggal', insidental: 'Insidental (sepanjang tahun)', berulang: 'Berulang' }
 const STATUS = { rencana: 'Rencana', berjalan: 'Berjalan', selesai: 'Selesai', batal: 'Batal', ditunda: 'Ditunda' }
-const KOSONG = { program_id: '', nama: '', jenis_jadwal: 'per_tanggal', tanggal_mulai: '', tanggal_selesai: '', ulang_satuan: 'pekan', ulang_interval: '1', penanggung_jawab: '' }
+const KOSONG = { program_id: '', nama: '', jenis_jadwal: 'per_tanggal', periode: 'tahun', tanggal_mulai: '', tanggal_selesai: '', ulang_satuan: 'pekan', ulang_interval: '1', penanggung_jawab: '' }
 
 function ringkasJadwal(k) {
   if (k.jenis_jadwal === 'per_tanggal') return k.tanggal_mulai
-  if (k.jenis_jadwal === 'insidental') return 'Sepanjang tahun'
+  if (k.jenis_jadwal === 'insidental') return k.tanggal_mulai ? `Insidental, ${k.tanggal_mulai} s.d. ${k.tanggal_selesai}` : 'Insidental, sepanjang tahun'
   const tiap = k.ulang_interval === 1 ? `tiap ${k.ulang_satuan}` : `tiap ${k.ulang_interval} ${k.ulang_satuan}`
   return `Berulang ${tiap}, ${k.tanggal_mulai} s.d. ${k.tanggal_selesai}`
 }
@@ -51,6 +51,10 @@ export default function Kegiatan() {
       penanggung_jawab: form.penanggung_jawab.trim() || null,
     }
     if (form.jenis_jadwal !== 'insidental') baris.tanggal_mulai = form.tanggal_mulai
+    if (form.jenis_jadwal === 'insidental' && form.periode === 'rentang') {
+      baris.tanggal_mulai = form.tanggal_mulai
+      baris.tanggal_selesai = form.tanggal_selesai
+    }
     if (form.jenis_jadwal === 'berulang') {
       baris.ulang_satuan = form.ulang_satuan
       baris.ulang_interval = Number(form.ulang_interval)
@@ -108,6 +112,29 @@ export default function Kegiatan() {
             {Object.entries(JENIS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
         </div>
+        {j === 'insidental' && (
+          <>
+            <div className="form-row">
+              <label htmlFor="kperiode">Periode</label>
+              <select id="kperiode" value={form.periode} onChange={ubah('periode')}>
+                <option value="tahun">Sepanjang tahun</option>
+                <option value="rentang">Rentang tanggal tertentu</option>
+              </select>
+            </div>
+            {form.periode === 'rentang' && (
+              <div className="form-row dua">
+                <div>
+                  <label htmlFor="kimulai">Dari tanggal</label>
+                  <input id="kimulai" type="date" required value={form.tanggal_mulai} onChange={ubah('tanggal_mulai')} />
+                </div>
+                <div>
+                  <label htmlFor="kiselesai">Sampai tanggal</label>
+                  <input id="kiselesai" type="date" required min={form.tanggal_mulai || undefined} value={form.tanggal_selesai} onChange={ubah('tanggal_selesai')} />
+                </div>
+              </div>
+            )}
+          </>
+        )}
         {j !== 'insidental' && (
           <div className="form-row">
             <label htmlFor="kmulai">{j === 'berulang' ? 'Pertemuan pertama' : 'Tanggal'}</label>
