@@ -199,3 +199,25 @@ form.kartu .btn-primary { margin-top: 18px; }
 .kal-sel.pilih .titik { background: rgba(255,255,255,0.3); color: #fff; }
 [data-theme="dark"] .kal-sel { background: rgba(30,41,59,0.6); }
 @media (max-width: 720px) { .kal-sel { min-height: 44px; font-size: 12px; } .item { flex-direction: column; align-items: flex-start; } }
+
+/* Halaman daftar (grid) */
+.kepala-halaman { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+.kepala-halaman h2 { margin: 0; }
+.tabel-wrap { max-width: 960px; overflow-x: auto; }
+.kosong { max-width: 960px; padding: 40px 24px; text-align: center; }
+.kecil { font-size: 12px; margin-top: 2px; }
+table.grid { width: 100%; border-collapse: collapse; }
+table.grid th {
+  text-align: left; font-size: 12px; font-weight: 600; color: var(--text-muted);
+  padding: 12px 16px; border-bottom: 1px solid rgba(0,0,0,0.08); white-space: nowrap;
+}
+table.grid td { padding: 12px 16px; font-size: 13px; border-bottom: 1px solid rgba(0,0,0,0.05); vertical-align: top; }
+table.grid tbody tr:last-child td { border-bottom: none; }
+table.grid tr.redup { opacity: 0.55; }
+.pilih-status {
+  font-family: inherit; font-size: 12px; padding: 6px 10px; border-radius: 10px;
+  border: 1px solid rgba(0,0,0,0.1); background: #fff; color: var(--text-main);
+}
+[data-theme="dark"] .pilih-status { background: #1e293b; border-color: rgba(148,163,184,0.2); }
+[data-theme="dark"] table.grid th, [data-theme="dark"] table.grid td { border-color: rgba(148,163,184,0.12); }
+form.kartu .kepala-halaman { margin-bottom: 8px; }

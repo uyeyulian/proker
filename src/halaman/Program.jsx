@@ -3,6 +3,8 @@ import { supabase } from '../supabase.js'
 
 export default function Program({ profil }) {
   const sekretariat = profil.peran === 'sekretariat'
+  const [mode, setMode] = useState('daftar') // 'daftar' | 'form'
+  const [memuat, setMemuat] = useState(true)
   const [daftar, setDaftar] = useState([])
   const [tahun, setTahun] = useState([])
   const [dept, setDept] = useState([])
@@ -18,13 +20,17 @@ export default function Program({ profil }) {
       supabase.from('departemen').select('id, nama').eq('aktif', true).order('nama'),
     ])
     const e = p.error || t.error || d.error
-    if (e) { setGalat('Data gagal dimuat: ' + e.message); return }
-    setDaftar(p.data); setTahun(t.data); setDept(d.data)
-    setForm((f) => ({ ...f, tahun_kerja_id: f.tahun_kerja_id || t.data[0]?.id || '' }))
+    if (e) setGalat('Data gagal dimuat: ' + e.message)
+    else {
+      setDaftar(p.data); setTahun(t.data); setDept(d.data)
+      setForm((f) => ({ ...f, tahun_kerja_id: f.tahun_kerja_id || t.data[0]?.id || '' }))
+    }
+    setMemuat(false)
   }
   useEffect(() => { muat() }, [])
 
   const ubah = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+  const bukaForm = () => { setGalat(''); setInfo(''); setMode('form') }
 
   async function tambah(e) {
     e.preventDefault()
@@ -37,20 +43,25 @@ export default function Program({ profil }) {
     })
     setSimpan(false)
     if (error) { setGalat('Gagal menyimpan: ' + error.message); return }
-    setInfo('Program tersimpan.')
     setForm((f) => ({ ...f, nama: '', deskripsi: '' }))
+    setInfo('Program tersimpan.')
+    setMode('daftar')
     muat()
   }
 
   async function arsip(p) {
+    setGalat(''); setInfo('')
     const { error } = await supabase.from('program_kerja').update({ diarsipkan: !p.diarsipkan }).eq('id', p.id)
     if (error) setGalat('Gagal mengubah: ' + error.message); else muat()
   }
 
-  return (
-    <>
+  if (mode === 'form') {
+    return (
       <form className="card-base kartu" onSubmit={tambah}>
-        <h2>Tambah program kerja</h2>
+        <div className="kepala-halaman">
+          <h2>Tambah program kerja</h2>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setMode('daftar')}>Batal</button>
+        </div>
         <div className="form-row">
           <label htmlFor="pnama">Nama program</label>
           <input id="pnama" required value={form.nama} onChange={ubah('nama')} />
@@ -75,24 +86,43 @@ export default function Program({ profil }) {
           </select>
         </div>
         {galat && <p className="galat" role="alert">{galat}</p>}
-        {info && <p className="info" role="status">{info}</p>}
         <button className="btn btn-primary" type="submit" disabled={simpan}>{simpan ? 'Menyimpan…' : 'Simpan program'}</button>
       </form>
+    )
+  }
 
-      <section className="daftar">
+  return (
+    <>
+      <div className="kepala-halaman">
         <h2>Daftar program</h2>
-        {daftar.length === 0 && <p className="muted">Belum ada program kerja. Tambahkan lewat form di atas.</p>}
-        {daftar.map((p) => (
-          <div key={p.id} className={'card-base item' + (p.diarsipkan ? ' redup' : '')}>
-            <div>
-              <strong>{p.nama}</strong>
-              <div className="muted">{p.departemen?.nama} · {p.tahun_kerja?.tahun}{p.diarsipkan ? ' · diarsipkan' : ''}</div>
-              {p.deskripsi && <div className="muted">{p.deskripsi}</div>}
-            </div>
-            <button className="btn btn-secondary btn-sm" onClick={() => arsip(p)}>{p.diarsipkan ? 'Aktifkan' : 'Arsipkan'}</button>
-          </div>
-        ))}
-      </section>
+        <button className="btn btn-primary btn-sm" onClick={bukaForm}>+ Tambah program</button>
+      </div>
+      {info && <p className="info" role="status">{info}</p>}
+      {galat && <p className="galat" role="alert">{galat}</p>}
+      {memuat ? <p className="muted">Memuat…</p> : daftar.length === 0 ? (
+        <div className="card-base kosong">
+          <p className="muted">Belum ada program kerja. Klik “Tambah program” untuk memulai.</p>
+        </div>
+      ) : (
+        <div className="card-base tabel-wrap">
+          <table className="grid">
+            <thead>
+              <tr><th>Program</th><th>Departemen</th><th>Tahun</th><th>Status</th><th>Aksi</th></tr>
+            </thead>
+            <tbody>
+              {daftar.map((p) => (
+                <tr key={p.id} className={p.diarsipkan ? 'redup' : ''}>
+                  <td><strong>{p.nama}</strong>{p.deskripsi && <div className="muted kecil">{p.deskripsi}</div>}</td>
+                  <td>{p.departemen?.nama}</td>
+                  <td>{p.tahun_kerja?.tahun}</td>
+                  <td>{p.diarsipkan ? 'Diarsipkan' : 'Aktif'}</td>
+                  <td><button className="btn btn-secondary btn-sm" onClick={() => arsip(p)}>{p.diarsipkan ? 'Aktifkan' : 'Arsipkan'}</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </>
   )
 }

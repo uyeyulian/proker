@@ -13,6 +13,8 @@ function ringkasJadwal(k) {
 }
 
 export default function Kegiatan() {
+  const [mode, setMode] = useState('daftar') // 'daftar' | 'form'
+  const [memuat, setMemuat] = useState(true)
   const [daftar, setDaftar] = useState([])
   const [program, setProgram] = useState([])
   const [form, setForm] = useState(KOSONG)
@@ -22,16 +24,18 @@ export default function Kegiatan() {
 
   async function muat() {
     const [k, p] = await Promise.all([
-      supabase.from('kegiatan').select('id, nama, jenis_jadwal, status, penanggung_jawab, tanggal_mulai, tanggal_selesai, ulang_satuan, ulang_interval, diarsipkan, program_kerja(nama)').order('dibuat_pada', { ascending: false }),
+      supabase.from('kegiatan').select('id, nama, jenis_jadwal, status, penanggung_jawab, tanggal_mulai, tanggal_selesai, ulang_satuan, ulang_interval, diarsipkan, program_kerja(nama), departemen(nama)').order('dibuat_pada', { ascending: false }),
       supabase.from('program_kerja').select('id, nama, departemen(nama), tahun_kerja(tahun)').eq('diarsipkan', false).order('nama'),
     ])
     const e = k.error || p.error
-    if (e) { setGalat('Data gagal dimuat: ' + e.message); return }
-    setDaftar(k.data); setProgram(p.data)
+    if (e) setGalat('Data gagal dimuat: ' + e.message)
+    else { setDaftar(k.data); setProgram(p.data) }
+    setMemuat(false)
   }
   useEffect(() => { muat() }, [])
 
   const ubah = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+  const bukaForm = () => { setGalat(''); setInfo(''); setMode('form') }
 
   async function tambah(e) {
     e.preventDefault()
@@ -56,23 +60,33 @@ export default function Kegiatan() {
       ? 'Kegiatan tersimpan. Tambahkan pertemuannya lewat menu Kalender saat kegiatan terjadi.'
       : `Kegiatan tersimpan, ${count ?? 0} pertemuan dibuat.`)
     setForm({ ...KOSONG, program_id: form.program_id })
+    setMode('daftar')
     muat()
   }
 
   async function ubahStatus(id, status) {
+    setGalat(''); setInfo('')
     const { error } = await supabase.from('kegiatan').update({ status }).eq('id', id)
     if (error) setGalat('Gagal mengubah: ' + error.message); else muat()
   }
   async function arsip(k) {
+    setGalat(''); setInfo('')
     const { error } = await supabase.from('kegiatan').update({ diarsipkan: !k.diarsipkan }).eq('id', k.id)
     if (error) setGalat('Gagal mengubah: ' + error.message); else muat()
   }
 
   const j = form.jenis_jadwal
-  return (
-    <>
+
+  if (mode === 'form') {
+    return (
       <form className="card-base kartu" onSubmit={tambah}>
-        <h2>Tambah kegiatan</h2>
+        <div className="kepala-halaman">
+          <h2>Tambah kegiatan</h2>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setMode('daftar')}>Batal</button>
+        </div>
+        {program.length === 0 && (
+          <p className="galat" role="alert">Belum ada program kerja aktif. Buat program dulu di menu Program.</p>
+        )}
         <div className="form-row">
           <label htmlFor="kprog">Program kerja</label>
           <select id="kprog" required value={form.program_id} onChange={ubah('program_id')}>
@@ -122,29 +136,48 @@ export default function Kegiatan() {
           <input id="kpj" value={form.penanggung_jawab} onChange={ubah('penanggung_jawab')} />
         </div>
         {galat && <p className="galat" role="alert">{galat}</p>}
-        {info && <p className="info" role="status">{info}</p>}
         <button className="btn btn-primary" type="submit" disabled={simpan}>{simpan ? 'Menyimpan…' : 'Simpan kegiatan'}</button>
       </form>
+    )
+  }
 
-      <section className="daftar">
+  return (
+    <>
+      <div className="kepala-halaman">
         <h2>Daftar kegiatan</h2>
-        {daftar.length === 0 && <p className="muted">Belum ada kegiatan. Pastikan sudah ada program kerja, lalu tambahkan lewat form di atas.</p>}
-        {daftar.map((k) => (
-          <div key={k.id} className={'card-base item' + (k.diarsipkan ? ' redup' : '')}>
-            <div>
-              <strong>{k.nama}</strong>
-              <div className="muted">{k.program_kerja?.nama}{k.penanggung_jawab ? ` · PJ: ${k.penanggung_jawab}` : ''}</div>
-              <div className="muted">{ringkasJadwal(k)}{k.diarsipkan ? ' · diarsipkan' : ''}</div>
-            </div>
-            <div className="aksi">
-              <select aria-label={'Status ' + k.nama} value={k.status} onChange={(e) => ubahStatus(k.id, e.target.value)}>
-                {Object.entries(STATUS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-              </select>
-              <button className="btn btn-secondary btn-sm" onClick={() => arsip(k)}>{k.diarsipkan ? 'Aktifkan' : 'Arsipkan'}</button>
-            </div>
-          </div>
-        ))}
-      </section>
+        <button className="btn btn-primary btn-sm" onClick={bukaForm}>+ Tambah kegiatan</button>
+      </div>
+      {info && <p className="info" role="status">{info}</p>}
+      {galat && <p className="galat" role="alert">{galat}</p>}
+      {memuat ? <p className="muted">Memuat…</p> : daftar.length === 0 ? (
+        <div className="card-base kosong">
+          <p className="muted">Belum ada kegiatan. Klik “Tambah kegiatan” untuk memulai.</p>
+        </div>
+      ) : (
+        <div className="card-base tabel-wrap">
+          <table className="grid">
+            <thead>
+              <tr><th>Kegiatan</th><th>Program</th><th>Jadwal</th><th>Penanggung jawab</th><th>Status</th><th>Aksi</th></tr>
+            </thead>
+            <tbody>
+              {daftar.map((k) => (
+                <tr key={k.id} className={k.diarsipkan ? 'redup' : ''}>
+                  <td><strong>{k.nama}</strong>{k.diarsipkan && <div className="muted kecil">Diarsipkan</div>}</td>
+                  <td>{k.program_kerja?.nama}<div className="muted kecil">{k.departemen?.nama}</div></td>
+                  <td>{ringkasJadwal(k)}</td>
+                  <td>{k.penanggung_jawab || '-'}</td>
+                  <td>
+                    <select className="pilih-status" aria-label={'Status ' + k.nama} value={k.status} onChange={(e) => ubahStatus(k.id, e.target.value)}>
+                      {Object.entries(STATUS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                    </select>
+                  </td>
+                  <td><button className="btn btn-secondary btn-sm" onClick={() => arsip(k)}>{k.diarsipkan ? 'Aktifkan' : 'Arsipkan'}</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </>
   )
 }
