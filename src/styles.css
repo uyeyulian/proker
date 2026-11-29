@@ -221,3 +221,8 @@ table.grid tr.redup { opacity: 0.55; }
 [data-theme="dark"] .pilih-status { background: #1e293b; border-color: rgba(148,163,184,0.2); }
 [data-theme="dark"] table.grid th, [data-theme="dark"] table.grid td { border-color: rgba(148,163,184,0.12); }
 form.kartu .kepala-halaman { margin-bottom: 8px; }
+
+/* Filter di atas grid */
+.filter-baris { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; max-width: 960px; }
+.filter-baris label { font-size: 12px; color: var(--text-muted); }
+.filter-baris .kecil { margin-top: 0; }

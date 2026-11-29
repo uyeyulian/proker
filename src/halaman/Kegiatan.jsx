@@ -17,24 +17,28 @@ export default function Kegiatan() {
   const [memuat, setMemuat] = useState(true)
   const [daftar, setDaftar] = useState([])
   const [program, setProgram] = useState([])
+  const [dept, setDept] = useState([])
+  const [filterDept, setFilterDept] = useState('')
   const [form, setForm] = useState(KOSONG)
   const [galat, setGalat] = useState('')
   const [info, setInfo] = useState('')
   const [simpan, setSimpan] = useState(false)
 
   async function muat() {
-    const [k, p] = await Promise.all([
-      supabase.from('kegiatan').select('id, nama, jenis_jadwal, status, penanggung_jawab, tanggal_mulai, tanggal_selesai, ulang_satuan, ulang_interval, diarsipkan, program_kerja(nama), departemen(nama)').order('dibuat_pada', { ascending: false }),
+    const [k, p, d] = await Promise.all([
+      supabase.from('kegiatan').select('id, nama, jenis_jadwal, status, penanggung_jawab, tanggal_mulai, tanggal_selesai, ulang_satuan, ulang_interval, diarsipkan, departemen_id, program_kerja(nama), departemen(nama)').order('dibuat_pada', { ascending: false }),
       supabase.from('program_kerja').select('id, nama, departemen(nama), tahun_kerja(tahun)').eq('diarsipkan', false).order('nama'),
+      supabase.from('departemen').select('id, nama').eq('aktif', true).order('nama'),
     ])
-    const e = k.error || p.error
+    const e = k.error || p.error || d.error
     if (e) setGalat('Data gagal dimuat: ' + e.message)
-    else { setDaftar(k.data); setProgram(p.data) }
+    else { setDaftar(k.data); setProgram(p.data); setDept(d.data) }
     setMemuat(false)
   }
   useEffect(() => { muat() }, [])
 
   const ubah = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+  const tampil = filterDept ? daftar.filter((k) => k.departemen_id === filterDept) : daftar
   const bukaForm = () => { setGalat(''); setInfo(''); setMode('form') }
 
   async function tambah(e) {
@@ -149,9 +153,23 @@ export default function Kegiatan() {
       </div>
       {info && <p className="info" role="status">{info}</p>}
       {galat && <p className="galat" role="alert">{galat}</p>}
+      {dept.length > 1 && daftar.length > 0 && (
+        <div className="filter-baris">
+          <label htmlFor="fdept">Departemen</label>
+          <select id="fdept" className="pilih-status" value={filterDept} onChange={(e) => setFilterDept(e.target.value)}>
+            <option value="">Semua departemen</option>
+            {dept.map((d) => <option key={d.id} value={d.id}>{d.nama}</option>)}
+          </select>
+          <span className="muted kecil">{tampil.length} dari {daftar.length} kegiatan</span>
+        </div>
+      )}
       {memuat ? <p className="muted">Memuat…</p> : daftar.length === 0 ? (
         <div className="card-base kosong">
           <p className="muted">Belum ada kegiatan. Klik “Tambah kegiatan” untuk memulai.</p>
+        </div>
+      ) : tampil.length === 0 ? (
+        <div className="card-base kosong">
+          <p className="muted">Tidak ada kegiatan untuk departemen ini.</p>
         </div>
       ) : (
         <div className="card-base tabel-wrap">
@@ -160,7 +178,7 @@ export default function Kegiatan() {
               <tr><th>Kegiatan</th><th>Program</th><th>Jadwal</th><th>Penanggung jawab</th><th>Status</th><th>Aksi</th></tr>
             </thead>
             <tbody>
-              {daftar.map((k) => (
+              {tampil.map((k) => (
                 <tr key={k.id} className={k.diarsipkan ? 'redup' : ''}>
                   <td><strong>{k.nama}</strong>{k.diarsipkan && <div className="muted kecil">Diarsipkan</div>}</td>
                   <td>{k.program_kerja?.nama}<div className="muted kecil">{k.departemen?.nama}</div></td>

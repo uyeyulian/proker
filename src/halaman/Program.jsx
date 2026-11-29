@@ -9,13 +9,14 @@ export default function Program({ profil }) {
   const [tahun, setTahun] = useState([])
   const [dept, setDept] = useState([])
   const [form, setForm] = useState({ nama: '', deskripsi: '', departemen_id: profil.departemen_id ?? '', tahun_kerja_id: '' })
+  const [filterDept, setFilterDept] = useState('')
   const [galat, setGalat] = useState('')
   const [info, setInfo] = useState('')
   const [simpan, setSimpan] = useState(false)
 
   async function muat() {
     const [p, t, d] = await Promise.all([
-      supabase.from('program_kerja').select('id, nama, deskripsi, diarsipkan, departemen(nama), tahun_kerja(tahun)').order('dibuat_pada', { ascending: false }),
+      supabase.from('program_kerja').select('id, nama, deskripsi, diarsipkan, departemen_id, departemen(nama), tahun_kerja(tahun)').order('dibuat_pada', { ascending: false }),
       supabase.from('tahun_kerja').select('id, tahun').eq('aktif', true).order('tahun'),
       supabase.from('departemen').select('id, nama').eq('aktif', true).order('nama'),
     ])
@@ -30,6 +31,7 @@ export default function Program({ profil }) {
   useEffect(() => { muat() }, [])
 
   const ubah = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+  const tampil = filterDept ? daftar.filter((p) => p.departemen_id === filterDept) : daftar
   const bukaForm = () => { setGalat(''); setInfo(''); setMode('form') }
 
   async function tambah(e) {
@@ -99,9 +101,23 @@ export default function Program({ profil }) {
       </div>
       {info && <p className="info" role="status">{info}</p>}
       {galat && <p className="galat" role="alert">{galat}</p>}
+      {dept.length > 1 && daftar.length > 0 && (
+        <div className="filter-baris">
+          <label htmlFor="fdept">Departemen</label>
+          <select id="fdept" className="pilih-status" value={filterDept} onChange={(e) => setFilterDept(e.target.value)}>
+            <option value="">Semua departemen</option>
+            {dept.map((d) => <option key={d.id} value={d.id}>{d.nama}</option>)}
+          </select>
+          <span className="muted kecil">{tampil.length} dari {daftar.length} program</span>
+        </div>
+      )}
       {memuat ? <p className="muted">Memuat…</p> : daftar.length === 0 ? (
         <div className="card-base kosong">
           <p className="muted">Belum ada program kerja. Klik “Tambah program” untuk memulai.</p>
+        </div>
+      ) : tampil.length === 0 ? (
+        <div className="card-base kosong">
+          <p className="muted">Tidak ada program untuk departemen ini.</p>
         </div>
       ) : (
         <div className="card-base tabel-wrap">
@@ -110,7 +126,7 @@ export default function Program({ profil }) {
               <tr><th>Program</th><th>Departemen</th><th>Tahun</th><th>Status</th><th>Aksi</th></tr>
             </thead>
             <tbody>
-              {daftar.map((p) => (
+              {tampil.map((p) => (
                 <tr key={p.id} className={p.diarsipkan ? 'redup' : ''}>
                   <td><strong>{p.nama}</strong>{p.deskripsi && <div className="muted kecil">{p.deskripsi}</div>}</td>
                   <td>{p.departemen?.nama}</td>
