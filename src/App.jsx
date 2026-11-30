@@ -4,6 +4,7 @@ import Program from './halaman/Program.jsx'
 import Kegiatan from './halaman/Kegiatan.jsx'
 import Kalender from './halaman/Kalender.jsx'
 import Dashboard from './halaman/Dashboard.jsx'
+import Pengguna from './halaman/Pengguna.jsx'
 
 const NAMA_PERAN = {
   sekretariat: 'Sekretariat',
@@ -18,6 +19,7 @@ const Ikon = {
   kalender: svg(<><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>),
   program: svg(<><path d="M4 5h16M4 12h16M4 19h10" /></>),
   kegiatan: svg(<><path d="M9 6h11M9 12h11M9 18h11" /><path d="M4 6h.01M4 12h.01M4 18h.01" /></>),
+  pengguna: svg(<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2.2.6 3.5 2.4 3.5 5.5" /></>),
   menu: svg(<><path d="M4 6h16" /><path d="M4 12h16" /><path d="M4 18h16" /></>),
   terang: svg(<><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5" /></>),
   gelap: svg(<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />),
@@ -29,6 +31,7 @@ const MENU = [
   { id: 'kalender', label: 'Kalender', ikon: Ikon.kalender },
   { id: 'program', label: 'Program', ikon: Ikon.program },
   { id: 'kegiatan', label: 'Kegiatan', ikon: Ikon.kegiatan },
+  { id: 'pengguna', label: 'Pengguna', ikon: Ikon.pengguna, hanyaSekretariat: true },
 ]
 
 function useTema() {
@@ -111,6 +114,7 @@ function Kerangka({ profil, tema, setTema }) {
   const [ciut, setCiut] = useState(() => window.innerWidth < 720)
   const [halaman, setHalaman] = useState('beranda')
   const judul = MENU.find((m) => m.id === halaman)?.label
+  const menu = MENU.filter((m) => !m.hanyaSekretariat || profil.peran === 'sekretariat')
 
   return (
     <div className="app">
@@ -124,7 +128,7 @@ function Kerangka({ profil, tema, setTema }) {
           </div>
         </div>
         <nav>
-          {MENU.map((m) => (
+          {menu.map((m) => (
             <div key={m.id} className={'menu-item' + (halaman === m.id ? ' active' : '')}
               role="button" tabIndex={0} title={m.label}
               onClick={() => setHalaman(m.id)}
@@ -157,6 +161,7 @@ function Kerangka({ profil, tema, setTema }) {
           {halaman === 'kalender' && <Kalender />}
           {halaman === 'program' && <Program profil={profil} />}
           {halaman === 'kegiatan' && <Kegiatan />}
+          {halaman === 'pengguna' && profil.peran === 'sekretariat' && <Pengguna profil={profil} />}
         </div>
       </div>
     </div>
