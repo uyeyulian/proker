@@ -172,11 +172,10 @@ function Aplikasi({ session, tema, setTema }) {
     supabase
       .from('pengguna')
       .select('nama, email, peran, aktif, departemen_id, departemen(nama)')
-      .maybeSingle()
       .then(({ data, error }) => {
         if (batal) return
         if (error) setGalat('Data pengguna gagal dimuat: ' + error.message)
-        setProfil(data ?? null)
+        setProfil((data ?? []).find((x) => x.email.toLowerCase() === session.user.email.toLowerCase()) ?? null)
       })
     return () => { batal = true }
   }, [session])
