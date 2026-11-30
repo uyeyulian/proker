@@ -93,6 +93,11 @@ export default function Program({ profil }) {
             {tahun.map((t) => <option key={t.id} value={t.id}>{t.tahun}</option>)}
           </select>
         </div>
+        {(tahun.length === 0 || (sekretariat && dept.length === 0)) && (
+          <p className="galat" role="alert">
+            {tahun.length === 0 ? 'Belum ada tahun kerja aktif.' : 'Belum ada departemen aktif.'} Tambahkan lewat menu {tahun.length === 0 ? 'Tahun kerja' : 'Departemen'} (khusus sekretariat).
+          </p>
+        )}
         {galat && <p className="galat" role="alert">{galat}</p>}
         <button className="btn btn-primary" type="submit" disabled={simpan}>{simpan ? 'Menyimpan…' : 'Simpan program'}</button>
       </form>

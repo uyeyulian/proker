@@ -5,6 +5,8 @@ import Kegiatan from './halaman/Kegiatan.jsx'
 import Kalender from './halaman/Kalender.jsx'
 import Dashboard from './halaman/Dashboard.jsx'
 import Pengguna from './halaman/Pengguna.jsx'
+import Departemen from './halaman/Departemen.jsx'
+import TahunKerja from './halaman/TahunKerja.jsx'
 
 const NAMA_PERAN = {
   sekretariat: 'Sekretariat',
@@ -20,6 +22,8 @@ const Ikon = {
   program: svg(<><path d="M4 5h16M4 12h16M4 19h10" /></>),
   kegiatan: svg(<><path d="M9 6h11M9 12h11M9 18h11" /><path d="M4 6h.01M4 12h.01M4 18h.01" /></>),
   pengguna: svg(<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2.2.6 3.5 2.4 3.5 5.5" /></>),
+  departemen: svg(<><path d="M4 21V5l8-3 8 3v16" /><path d="M9 21v-5h6v5M9 9h.01M15 9h.01M9 13h.01M15 13h.01" /></>),
+  tahun: svg(<><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M3 9h18M8 2v4M16 2v4M8 14h4" /></>),
   menu: svg(<><path d="M4 6h16" /><path d="M4 12h16" /><path d="M4 18h16" /></>),
   terang: svg(<><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5" /></>),
   gelap: svg(<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />),
@@ -32,6 +36,8 @@ const MENU = [
   { id: 'program', label: 'Program', ikon: Ikon.program },
   { id: 'kegiatan', label: 'Kegiatan', ikon: Ikon.kegiatan },
   { id: 'pengguna', label: 'Pengguna', ikon: Ikon.pengguna, hanyaSekretariat: true },
+  { id: 'departemen', label: 'Departemen', ikon: Ikon.departemen, hanyaSekretariat: true },
+  { id: 'tahun', label: 'Tahun kerja', ikon: Ikon.tahun, hanyaSekretariat: true },
 ]
 
 function useTema() {
@@ -162,6 +168,8 @@ function Kerangka({ profil, tema, setTema }) {
           {halaman === 'program' && <Program profil={profil} />}
           {halaman === 'kegiatan' && <Kegiatan />}
           {halaman === 'pengguna' && profil.peran === 'sekretariat' && <Pengguna profil={profil} />}
+          {halaman === 'departemen' && profil.peran === 'sekretariat' && <Departemen />}
+          {halaman === 'tahun' && profil.peran === 'sekretariat' && <TahunKerja />}
         </div>
       </div>
     </div>
