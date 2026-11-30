@@ -270,3 +270,14 @@ input.pilih-status { width: 140px; }
 table.grid th.angka, table.grid td.angka { text-align: right; white-space: nowrap; }
 table.grid td.aksi { display: table-cell; white-space: nowrap; }
 table.grid td.aksi .btn + .btn { margin-left: 6px; }
+
+/* Tahap 5: dashboard dan ringkasan */
+.summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 8px; }
+.summary-card { padding: 20px; }
+.summary-card .value { font-size: 26px; font-weight: 700; color: var(--primary); line-height: 1.2; }
+.summary-card .value.uang { font-size: 20px; }
+.summary-card .label { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+.judul-bagian { margin: 24px 0 12px; }
+.capaian-sel { display: flex; align-items: center; gap: 8px; min-width: 130px; }
+.capaian-sel .bar { flex: 1; height: 8px; margin-bottom: 0; }
+.capaian-sel strong { font-size: 12px; }

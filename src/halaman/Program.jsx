@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabase.js'
+import { Capaian, Uang } from '../komponen.jsx'
 
 export default function Program({ profil }) {
   const sekretariat = profil.peran === 'sekretariat'
@@ -10,20 +11,25 @@ export default function Program({ profil }) {
   const [dept, setDept] = useState([])
   const [form, setForm] = useState({ nama: '', deskripsi: '', departemen_id: profil.departemen_id ?? '', tahun_kerja_id: '' })
   const [filterDept, setFilterDept] = useState('')
+  const [filterTahun, setFilterTahun] = useState(null)
+  const [rg, setRg] = useState({})
   const [galat, setGalat] = useState('')
   const [info, setInfo] = useState('')
   const [simpan, setSimpan] = useState(false)
 
   async function muat() {
-    const [p, t, d] = await Promise.all([
-      supabase.from('program_kerja').select('id, nama, deskripsi, diarsipkan, departemen_id, departemen(nama), tahun_kerja(tahun)').order('dibuat_pada', { ascending: false }),
+    const [p, t, d, g] = await Promise.all([
+      supabase.from('program_kerja').select('id, nama, deskripsi, diarsipkan, departemen_id, tahun_kerja_id, departemen(nama), tahun_kerja(tahun)').order('dibuat_pada', { ascending: false }),
       supabase.from('tahun_kerja').select('id, tahun').eq('aktif', true).order('tahun'),
       supabase.from('departemen').select('id, nama').eq('aktif', true).order('nama'),
+      supabase.from('ringkasan_program').select('program_id, jumlah_kegiatan, kegiatan_bertarget, capaian, rencana_pendapatan, rencana_belanja, realisasi_pendapatan, realisasi_belanja'),
     ])
-    const e = p.error || t.error || d.error
+    const e = p.error || t.error || d.error || g.error
     if (e) setGalat('Data gagal dimuat: ' + e.message)
     else {
       setDaftar(p.data); setTahun(t.data); setDept(d.data)
+      setRg(Object.fromEntries(g.data.map((x) => [x.program_id, x])))
+      setFilterTahun((f) => (f === null ? (t.data[t.data.length - 1]?.id ?? '') : f))
       setForm((f) => ({ ...f, tahun_kerja_id: f.tahun_kerja_id || t.data[0]?.id || '' }))
     }
     setMemuat(false)
@@ -31,7 +37,7 @@ export default function Program({ profil }) {
   useEffect(() => { muat() }, [])
 
   const ubah = (k) => (e) => setForm({ ...form, [k]: e.target.value })
-  const tampil = filterDept ? daftar.filter((p) => p.departemen_id === filterDept) : daftar
+  const tampil = daftar.filter((p) => (!filterTahun || p.tahun_kerja_id === filterTahun) && (!filterDept || p.departemen_id === filterDept))
   const bukaForm = () => { setGalat(''); setInfo(''); setMode('form') }
 
   async function tambah(e) {
@@ -101,13 +107,26 @@ export default function Program({ profil }) {
       </div>
       {info && <p className="info" role="status">{info}</p>}
       {galat && <p className="galat" role="alert">{galat}</p>}
-      {dept.length > 1 && daftar.length > 0 && (
+      {daftar.length > 0 && (
         <div className="filter-baris">
-          <label htmlFor="fdept">Departemen</label>
-          <select id="fdept" className="pilih-status" value={filterDept} onChange={(e) => setFilterDept(e.target.value)}>
-            <option value="">Semua departemen</option>
-            {dept.map((d) => <option key={d.id} value={d.id}>{d.nama}</option>)}
-          </select>
+          {tahun.length > 0 && (
+            <>
+              <label htmlFor="fthn">Tahun kerja</label>
+              <select id="fthn" className="pilih-status" value={filterTahun ?? ''} onChange={(e) => setFilterTahun(e.target.value)}>
+                <option value="">Semua tahun</option>
+                {tahun.map((t) => <option key={t.id} value={t.id}>{t.tahun}</option>)}
+              </select>
+            </>
+          )}
+          {dept.length > 1 && (
+            <>
+              <label htmlFor="fdept">Departemen</label>
+              <select id="fdept" className="pilih-status" value={filterDept} onChange={(e) => setFilterDept(e.target.value)}>
+                <option value="">Semua departemen</option>
+                {dept.map((d) => <option key={d.id} value={d.id}>{d.nama}</option>)}
+              </select>
+            </>
+          )}
           <span className="muted kecil">{tampil.length} dari {daftar.length} program</span>
         </div>
       )}
@@ -117,13 +136,13 @@ export default function Program({ profil }) {
         </div>
       ) : tampil.length === 0 ? (
         <div className="card-base kosong">
-          <p className="muted">Tidak ada program untuk departemen ini.</p>
+          <p className="muted">Tidak ada program untuk filter yang dipilih.</p>
         </div>
       ) : (
         <div className="card-base tabel-wrap">
           <table className="grid">
             <thead>
-              <tr><th>Program</th><th>Departemen</th><th>Tahun</th><th>Status</th><th>Aksi</th></tr>
+              <tr><th>Program</th><th>Departemen</th><th>Tahun</th><th>Kegiatan</th><th>Capaian</th><th className="angka">Pendapatan</th><th className="angka">Belanja</th><th>Status</th><th>Aksi</th></tr>
             </thead>
             <tbody>
               {tampil.map((p) => (
@@ -131,6 +150,10 @@ export default function Program({ profil }) {
                   <td><strong>{p.nama}</strong>{p.deskripsi && <div className="muted kecil">{p.deskripsi}</div>}</td>
                   <td>{p.departemen?.nama}</td>
                   <td>{p.tahun_kerja?.tahun}</td>
+                  <td>{rg[p.id]?.jumlah_kegiatan ?? 0}<div className="muted kecil">{rg[p.id]?.kegiatan_bertarget ?? 0} bertarget</div></td>
+                  <td><Capaian v={rg[p.id]?.capaian} /></td>
+                  <td className="angka"><Uang rencana={rg[p.id]?.rencana_pendapatan} realisasi={rg[p.id]?.realisasi_pendapatan} /></td>
+                  <td className="angka"><Uang rencana={rg[p.id]?.rencana_belanja} realisasi={rg[p.id]?.realisasi_belanja} /></td>
                   <td>{p.diarsipkan ? 'Diarsipkan' : 'Aktif'}</td>
                   <td><button className="btn btn-secondary btn-sm" onClick={() => arsip(p)}>{p.diarsipkan ? 'Aktifkan' : 'Arsipkan'}</button></td>
                 </tr>

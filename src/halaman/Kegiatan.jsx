@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabase.js'
 import DetailKegiatan from './DetailKegiatan.jsx'
+import { Uang } from '../komponen.jsx'
 
 const JENIS = { per_tanggal: 'Per tanggal', insidental: 'Insidental (sepanjang tahun)', berulang: 'Berulang' }
 const STATUS = { rencana: 'Rencana', berjalan: 'Berjalan', selesai: 'Selesai', batal: 'Batal', ditunda: 'Ditunda' }
@@ -23,30 +24,38 @@ export default function Kegiatan() {
   const [program, setProgram] = useState([])
   const [dept, setDept] = useState([])
   const [filterDept, setFilterDept] = useState('')
+  const [filterTahun, setFilterTahun] = useState(null)
+  const [tahun, setTahun] = useState([])
+  const [ang, setAng] = useState({})
   const [form, setForm] = useState(KOSONG)
   const [galat, setGalat] = useState('')
   const [info, setInfo] = useState('')
   const [simpan, setSimpan] = useState(false)
 
   async function muat() {
-    const [k, p, d, c] = await Promise.all([
-      supabase.from('kegiatan').select('id, nama, jenis_jadwal, status, penanggung_jawab, tanggal_mulai, tanggal_selesai, ulang_satuan, ulang_interval, diarsipkan, departemen_id, program_kerja(nama), departemen(nama)').order('dibuat_pada', { ascending: false }),
+    const [k, p, d, c, t, a] = await Promise.all([
+      supabase.from('kegiatan').select('id, nama, jenis_jadwal, status, penanggung_jawab, tanggal_mulai, tanggal_selesai, ulang_satuan, ulang_interval, diarsipkan, departemen_id, program_kerja(nama, tahun_kerja_id), departemen(nama)').order('dibuat_pada', { ascending: false }),
       supabase.from('program_kerja').select('id, nama, departemen(nama), tahun_kerja(tahun)').eq('diarsipkan', false).order('nama'),
       supabase.from('departemen').select('id, nama').eq('aktif', true).order('nama'),
       supabase.from('capaian_kegiatan').select('kegiatan_id, jenis, satuan, angka_target, realisasi, status_kualitatif, capaian'),
+      supabase.from('tahun_kerja').select('id, tahun').eq('aktif', true).order('tahun'),
+      supabase.from('anggaran_kegiatan').select('kegiatan_id, rencana_pendapatan, rencana_belanja, realisasi_pendapatan, realisasi_belanja'),
     ])
-    const e = k.error || p.error || d.error || c.error
+    const e = k.error || p.error || d.error || c.error || t.error || a.error
     if (e) setGalat('Data gagal dimuat: ' + e.message)
     else {
       setDaftar(k.data); setProgram(p.data); setDept(d.data)
       setCap(Object.fromEntries(c.data.map((x) => [x.kegiatan_id, x])))
+      setAng(Object.fromEntries(a.data.map((x) => [x.kegiatan_id, x])))
+      setTahun(t.data)
+      setFilterTahun((f) => (f === null ? (t.data[t.data.length - 1]?.id ?? '') : f))
     }
     setMemuat(false)
   }
   useEffect(() => { muat() }, [])
 
   const ubah = (k) => (e) => setForm({ ...form, [k]: e.target.value })
-  const tampil = filterDept ? daftar.filter((k) => k.departemen_id === filterDept) : daftar
+  const tampil = daftar.filter((k) => (!filterTahun || k.program_kerja?.tahun_kerja_id === filterTahun) && (!filterDept || k.departemen_id === filterDept))
   const bukaForm = () => { setGalat(''); setInfo(''); setMode('form') }
 
   async function tambah(e) {
@@ -191,13 +200,26 @@ export default function Kegiatan() {
       </div>
       {info && <p className="info" role="status">{info}</p>}
       {galat && <p className="galat" role="alert">{galat}</p>}
-      {dept.length > 1 && daftar.length > 0 && (
+      {daftar.length > 0 && (
         <div className="filter-baris">
-          <label htmlFor="fdept">Departemen</label>
-          <select id="fdept" className="pilih-status" value={filterDept} onChange={(e) => setFilterDept(e.target.value)}>
-            <option value="">Semua departemen</option>
-            {dept.map((d) => <option key={d.id} value={d.id}>{d.nama}</option>)}
-          </select>
+          {tahun.length > 0 && (
+            <>
+              <label htmlFor="fthn">Tahun kerja</label>
+              <select id="fthn" className="pilih-status" value={filterTahun ?? ''} onChange={(e) => setFilterTahun(e.target.value)}>
+                <option value="">Semua tahun</option>
+                {tahun.map((t) => <option key={t.id} value={t.id}>{t.tahun}</option>)}
+              </select>
+            </>
+          )}
+          {dept.length > 1 && (
+            <>
+              <label htmlFor="fdept">Departemen</label>
+              <select id="fdept" className="pilih-status" value={filterDept} onChange={(e) => setFilterDept(e.target.value)}>
+                <option value="">Semua departemen</option>
+                {dept.map((d) => <option key={d.id} value={d.id}>{d.nama}</option>)}
+              </select>
+            </>
+          )}
           <span className="muted kecil">{tampil.length} dari {daftar.length} kegiatan</span>
         </div>
       )}
@@ -207,13 +229,13 @@ export default function Kegiatan() {
         </div>
       ) : tampil.length === 0 ? (
         <div className="card-base kosong">
-          <p className="muted">Tidak ada kegiatan untuk departemen ini.</p>
+          <p className="muted">Tidak ada kegiatan untuk filter yang dipilih.</p>
         </div>
       ) : (
         <div className="card-base tabel-wrap">
           <table className="grid">
             <thead>
-              <tr><th>Kegiatan</th><th>Program</th><th>Jadwal</th><th>Penanggung jawab</th><th>Capaian</th><th>Status</th><th>Aksi</th></tr>
+              <tr><th>Kegiatan</th><th>Program</th><th>Jadwal</th><th>Penanggung jawab</th><th>Capaian</th><th className="angka">Pendapatan</th><th className="angka">Belanja</th><th>Status</th><th>Aksi</th></tr>
             </thead>
             <tbody>
               {tampil.map((k) => (
@@ -234,6 +256,8 @@ export default function Kegiatan() {
                       </>
                     ) : <button type="button" className="tautan" onClick={() => bukaDetail(k.id)}>Atur target</button>}
                   </td>
+                  <td className="angka"><Uang rencana={ang[k.id]?.rencana_pendapatan} realisasi={ang[k.id]?.realisasi_pendapatan} /></td>
+                  <td className="angka"><Uang rencana={ang[k.id]?.rencana_belanja} realisasi={ang[k.id]?.realisasi_belanja} /></td>
                   <td>
                     <select className="pilih-status" aria-label={'Status ' + k.nama} value={k.status} onChange={(e) => ubahStatus(k.id, e.target.value)}>
                       {Object.entries(STATUS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}

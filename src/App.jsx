@@ -3,6 +3,7 @@ import { supabase, terhubung } from './supabase.js'
 import Program from './halaman/Program.jsx'
 import Kegiatan from './halaman/Kegiatan.jsx'
 import Kalender from './halaman/Kalender.jsx'
+import Dashboard from './halaman/Dashboard.jsx'
 
 const NAMA_PERAN = {
   sekretariat: 'Sekretariat',
@@ -24,7 +25,7 @@ const Ikon = {
 
 // Menu sidebar. Tambahkan item baru di sini seiring tahap berikutnya.
 const MENU = [
-  { id: 'beranda', label: 'Beranda', ikon: Ikon.beranda },
+  { id: 'beranda', label: 'Dashboard', ikon: Ikon.beranda },
   { id: 'kalender', label: 'Kalender', ikon: Ikon.kalender },
   { id: 'program', label: 'Program', ikon: Ikon.program },
   { id: 'kegiatan', label: 'Kegiatan', ikon: Ikon.kegiatan },
@@ -152,17 +153,7 @@ function Kerangka({ profil, tema, setTema }) {
         </header>
 
         <div className="content-scroll">
-          {halaman === 'beranda' && (
-            <section className="card-base kartu">
-              <h2>Halo, {profil.nama || profil.email}</h2>
-              <dl>
-                <dt>Email</dt><dd>{profil.email}</dd>
-                <dt>Peran</dt><dd>{NAMA_PERAN[profil.peran] ?? profil.peran}</dd>
-                {profil.departemen && (<><dt>Departemen</dt><dd>{profil.departemen.nama}</dd></>)}
-              </dl>
-              <p className="muted">Mulai dari menu Program untuk menambah program kerja, lalu Kegiatan, dan lihat jadwalnya di Kalender.</p>
-            </section>
-          )}
+          {halaman === 'beranda' && <Dashboard profil={profil} />}
           {halaman === 'kalender' && <Kalender />}
           {halaman === 'program' && <Program profil={profil} />}
           {halaman === 'kegiatan' && <Kegiatan />}
