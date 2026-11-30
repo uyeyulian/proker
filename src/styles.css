@@ -281,3 +281,13 @@ table.grid td.aksi .btn + .btn { margin-left: 6px; }
 .capaian-sel { display: flex; align-items: center; gap: 8px; min-width: 130px; }
 .capaian-sel .bar { flex: 1; height: 8px; margin-bottom: 0; }
 .capaian-sel strong { font-size: 12px; }
+
+/* Kolom yang bisa diurutkan */
+.urut {
+  background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+}
+.urut:hover { color: var(--text-main); }
+.urut .panah { font-size: 10px; opacity: 0.45; }
+th[aria-sort="ascending"] .panah, th[aria-sort="descending"] .panah { opacity: 1; color: var(--primary); }
+th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--text-main); }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabase.js'
-import { Capaian, Uang } from '../komponen.jsx'
+import { Capaian, Uang, Th, useUrut, urutkan } from '../komponen.jsx'
 
 export default function Program({ profil }) {
   const sekretariat = profil.peran === 'sekretariat'
@@ -13,6 +13,7 @@ export default function Program({ profil }) {
   const [filterDept, setFilterDept] = useState('')
   const [filterTahun, setFilterTahun] = useState(null)
   const [rg, setRg] = useState({})
+  const urut = useUrut('nama')
   const [galat, setGalat] = useState('')
   const [info, setInfo] = useState('')
   const [simpan, setSimpan] = useState(false)
@@ -37,7 +38,17 @@ export default function Program({ profil }) {
   useEffect(() => { muat() }, [])
 
   const ubah = (k) => (e) => setForm({ ...form, [k]: e.target.value })
-  const tampil = daftar.filter((p) => (!filterTahun || p.tahun_kerja_id === filterTahun) && (!filterDept || p.departemen_id === filterDept))
+  const tersaring = daftar.filter((p) => (!filterTahun || p.tahun_kerja_id === filterTahun) && (!filterDept || p.departemen_id === filterDept))
+  const tampil = urutkan(tersaring, urut.kolom, urut.arah, {
+    nama: (p) => p.nama,
+    departemen: (p) => p.departemen?.nama,
+    tahun: (p) => p.tahun_kerja?.tahun,
+    kegiatan: (p) => rg[p.id]?.jumlah_kegiatan ?? 0,
+    capaian: (p) => { const v = rg[p.id]?.capaian; return v === null || v === undefined ? null : Number(v) },
+    pendapatan: (p) => Number(rg[p.id]?.realisasi_pendapatan ?? 0),
+    belanja: (p) => Number(rg[p.id]?.realisasi_belanja ?? 0),
+    status: (p) => (p.diarsipkan ? 1 : 0),
+  })
   const bukaForm = () => { setGalat(''); setInfo(''); setMode('form') }
 
   async function tambah(e) {
@@ -147,7 +158,17 @@ export default function Program({ profil }) {
         <div className="card-base tabel-wrap">
           <table className="grid">
             <thead>
-              <tr><th>Program</th><th>Departemen</th><th>Tahun</th><th>Kegiatan</th><th>Capaian</th><th className="angka">Pendapatan</th><th className="angka">Belanja</th><th>Status</th><th>Aksi</th></tr>
+              <tr>
+                <Th id="nama" urut={urut}>Program</Th>
+                <Th id="departemen" urut={urut}>Departemen</Th>
+                <Th id="tahun" urut={urut}>Tahun</Th>
+                <Th id="kegiatan" urut={urut}>Kegiatan</Th>
+                <Th id="capaian" urut={urut}>Capaian</Th>
+                <Th id="pendapatan" urut={urut} kelas="angka">Pendapatan</Th>
+                <Th id="belanja" urut={urut} kelas="angka">Belanja</Th>
+                <Th id="status" urut={urut}>Status</Th>
+                <th>Aksi</th>
+              </tr>
             </thead>
             <tbody>
               {tampil.map((p) => (

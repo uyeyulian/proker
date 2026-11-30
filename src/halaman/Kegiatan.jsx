@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabase.js'
 import DetailKegiatan from './DetailKegiatan.jsx'
-import { Uang } from '../komponen.jsx'
+import { Uang, Th, useUrut, urutkan } from '../komponen.jsx'
 
 const JENIS = { per_tanggal: 'Per tanggal', insidental: 'Insidental (sepanjang tahun)', berulang: 'Berulang' }
 const STATUS = { rencana: 'Rencana', berjalan: 'Berjalan', selesai: 'Selesai', batal: 'Batal', ditunda: 'Ditunda' }
@@ -27,6 +27,7 @@ export default function Kegiatan() {
   const [filterTahun, setFilterTahun] = useState(null)
   const [tahun, setTahun] = useState([])
   const [ang, setAng] = useState({})
+  const urut = useUrut('nama')
   const [form, setForm] = useState(KOSONG)
   const [galat, setGalat] = useState('')
   const [info, setInfo] = useState('')
@@ -55,7 +56,17 @@ export default function Kegiatan() {
   useEffect(() => { muat() }, [])
 
   const ubah = (k) => (e) => setForm({ ...form, [k]: e.target.value })
-  const tampil = daftar.filter((k) => (!filterTahun || k.program_kerja?.tahun_kerja_id === filterTahun) && (!filterDept || k.departemen_id === filterDept))
+  const tersaring = daftar.filter((k) => (!filterTahun || k.program_kerja?.tahun_kerja_id === filterTahun) && (!filterDept || k.departemen_id === filterDept))
+  const tampil = urutkan(tersaring, urut.kolom, urut.arah, {
+    nama: (k) => k.nama,
+    program: (k) => k.program_kerja?.nama,
+    jadwal: (k) => k.tanggal_mulai,
+    pj: (k) => k.penanggung_jawab,
+    capaian: (k) => { const v = cap[k.id]?.capaian; return v === null || v === undefined ? null : Number(v) },
+    pendapatan: (k) => Number(ang[k.id]?.realisasi_pendapatan ?? 0),
+    belanja: (k) => Number(ang[k.id]?.realisasi_belanja ?? 0),
+    status: (k) => Object.keys(STATUS).indexOf(k.status),
+  })
   const bukaForm = () => { setGalat(''); setInfo(''); setMode('form') }
 
   async function tambah(e) {
@@ -235,7 +246,17 @@ export default function Kegiatan() {
         <div className="card-base tabel-wrap">
           <table className="grid">
             <thead>
-              <tr><th>Kegiatan</th><th>Program</th><th>Jadwal</th><th>Penanggung jawab</th><th>Capaian</th><th className="angka">Pendapatan</th><th className="angka">Belanja</th><th>Status</th><th>Aksi</th></tr>
+              <tr>
+                <Th id="nama" urut={urut}>Kegiatan</Th>
+                <Th id="program" urut={urut}>Program</Th>
+                <Th id="jadwal" urut={urut}>Jadwal</Th>
+                <Th id="pj" urut={urut}>Penanggung jawab</Th>
+                <Th id="capaian" urut={urut}>Capaian</Th>
+                <Th id="pendapatan" urut={urut} kelas="angka">Pendapatan</Th>
+                <Th id="belanja" urut={urut} kelas="angka">Belanja</Th>
+                <Th id="status" urut={urut}>Status</Th>
+                <th>Aksi</th>
+              </tr>
             </thead>
             <tbody>
               {tampil.map((k) => (
